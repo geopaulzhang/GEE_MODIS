@@ -1,0 +1,106 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2822
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww20120\viewh12980\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 Map.centerObject(polygon, 10);\
+Map.addLayer(polygon, \{color: 'red'\}, 'Polygon');\
+\
+// -----------------------------\
+// 2. Select MODIS dataset\
+// Example: MOD13Q1 (16-day NDVI, 250m)\
+var modis = //ee.ImageCollection('MODIS/006/MOD09GA')\
+              ee.ImageCollection(Aqua)\
+               .filterBounds(polygon)\
+               .filterDate('2024-01-01', '2024-12-31')  // January\
+\
+\
+\
+print('Number of images:', modis.size());\
+print('MODIS:', modis)\
+\
+var bands = ['sur_refl_b01','sur_refl_b02','sur_refl_b03','sur_refl_b04'];\
+\
+// ******************** Download each band as one file***********//\
+// function extractBandTS(bandName) \{\
+//   var bandCollection = modis.select(bandName);\
+\
+//   // First, sample the polygon for all pixels\
+//   var sampled = bandCollection.map(function(img)\{\
+//     return img.sample(\{\
+//       region: polygon,\
+//       scale: 500,  // MODIS pixel size\
+//       geometries: true  // keep pixel coordinates\
+//     \}).map(function(f)\{\
+//       // Attach date as a property\
+//       return f.set('date', img.date().format('YYYY-MM-dd'));\
+//     \});\
+//   \}).flatten();\
+\
+//   return sampled;\
+// \}\
+\
+// // =========================\
+// // 5. Export CSV for each band\
+// // =========================\
+// bands.forEach(function(band)\{\
+//   Export.table.toDrive(\{\
+//     collection: extractBandTS(band),\
+//     description: 'MODIS_' + band + '_timeseries',\
+//     fileFormat: 'CSV'\
+//   \});\
+// \});\
+\
+//// **************** The End ****************************//\
+\
+// ************** Download the four bands at once *******/\
+// =========================\
+// 2. Function to sample pixels and keep all bands\
+// =========================\
+function sampleAllBands(img) \{\
+  var sampled = img.select(bands).sample(\{\
+    region: polygon,\
+    scale: 500,\
+    geometries: true\
+  \}).map(function(f)\{\
+    return f.set('date', img.date().format('YYYY-MM-dd'));\
+  \});\
+  return sampled;\
+\}\
+\
+// =========================\
+// 3. Apply to all images and flatten\
+// =========================\
+var allPixels = modis.map(sampleAllBands).flatten();\
+\
+// =========================\
+// 4. Export a single CSV\
+// =========================\
+Export.table.toDrive(\{\
+  collection: allPixels,\
+  description: 'MODIS_B1_B4_timeseries',\
+  fileFormat: 'CSV'\
+\});\
+// -----------------------------\
+// 3. Compute median over the time period\
+\
+//var modisMedian = modis.median().clip(polygon);\
+\
+// -----------------------------\
+// 4. Display on map\
+//Map.addLayer(modisMedian, \{min: 0, max: 9000, palette: ['white','green']\}, 'MODIS NDVI');\
+\
+// -----------------------------\
+// 5. Export as GeoTIFF to Google Drive\
+// Export.image.toDrive(\{\
+//   image: modisMedian,\
+//   description: 'MODIS_NDVI_export',\
+//   folder: 'GEE',        // change folder name if needed\
+//   fileNamePrefix: 'modis_ndvi',\
+//   region: polygon,\
+//   scale: 500,                   // MOD13Q1 resolution\
+//   crs: 'EPSG:4326',\
+//   maxPixels: 1e13\
+// \});}
